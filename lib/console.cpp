@@ -18,8 +18,17 @@
 
 
 #include <cstdarg>
+#include <cstdlib>
+#include <cstring>
 #include <cstdio>
 #include <sstream>
+
+#if HAVE_WINDOWS
+#include <windows.h>
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "console.hpp"
 #include "bug.hpp"
@@ -28,6 +37,59 @@ Console::out_level Console::level = Normal;
 #ifdef MT_CONSOLE
     std::mutex Console::mtx;
 #endif
+
+
+bool Console::supportsColor ()
+{
+#if HAVE_WINDOWS
+    const int fd = _fileno (stderr);
+    if (!_isatty (fd))
+        return false;
+
+    HANDLE console = GetStdHandle (STD_ERROR_HANDLE);
+    if (console == INVALID_HANDLE_VALUE)
+        return false;
+
+    DWORD mode = 0;
+    if (!GetConsoleMode (console, &mode))
+        return false;
+    if (!SetConsoleMode (console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING))
+        return false;
+#else
+    if (!isatty (fileno (stderr)))
+        return false;
+#endif
+    if (std::getenv ("NO_COLOR"))
+        return false;
+
+    const char* term = std::getenv ("TERM");
+    return !term || std::strcmp (term, "dumb") != 0;
+}
+
+
+const char* Console::StartColor (text_color color)
+{
+    if (!Console::supportsColor ())
+        return "";
+
+    switch (color)
+    {
+        case Bold:
+            return "\033[1m";
+        case BoldRed:
+            return "\033[1;31m";
+        case BoldGreen:
+            return "\033[1;32m";
+        case Default:
+            break;
+    }
+    return "";
+}
+
+const char* Console::ResetColor ()
+{
+    return Console::supportsColor () ? "\033[0m" : "";
+}
 
 
 void Console::SetPrintLevel (out_level lvl)

@@ -28,7 +28,11 @@
 class Console
 {
 public:
+    enum text_color {Default, Bold, BoldRed, BoldGreen};
+
     static int PrintError (const char* format, ...);
+    static const char* StartColor (text_color color);
+    static const char* ResetColor ();
     static int Print (const char* format, ...);
     static int PrintVerbose (const char* format, ...);
     static int PrintMoreVerbose (const char* format, ...);
@@ -42,6 +46,7 @@ public:
 
 private:
     static int print (out_level lvl, const char* format, va_list ap);
+    static bool supportsColor ();
 
 private:
     static out_level level;
